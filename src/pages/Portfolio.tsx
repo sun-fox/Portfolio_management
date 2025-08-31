@@ -1,12 +1,11 @@
-import React, { useState, useMemo } from "react";
-import { Link } from "react-router-dom"; // <-- ADD THIS
+import React, { useState, useMemo, useEffect } from "react";
+import { Link } from "react-router-dom";
 import ReturnsTable from "../Components/ReturnsTable";
 import EquityChart from "../Components/EquityChart";
 import DrawdownChart from "../Components/DrawDownChart";
 import "../css/styles.css";
-import { navData } from "../staticdata";
 
-// type NavData = { date: string; nav: number };
+type NavData = { date: string; nav: number };
 type MonthlyReturns = { [year: string]: (number | null)[] };
 type AnnualReturns = { [year: string]: number };
 
@@ -20,24 +19,35 @@ const sidebarLinks = [
   "Account",
 ];
 
-// const navData: NavData[] = [
-//   { date: "2024-04-24", nav: 658.122 },
-//   { date: "2024-04-23", nav: 652.321 },
-//   { date: "2024-04-22", nav: 649.7063 },
-//   { date: "2024-04-19", nav: 641.6291 },
-//   { date: "2024-04-18", nav: 641.9648 },
-//   { date: "2024-04-16", nav: 643.7749 },
-//   { date: "2024-04-15", nav: 642.0101 },
-//   { date: "2024-04-12", nav: 650.7151 },
-//   { date: "2024-04-10", nav: 654.1684 },
-//   { date: "2024-04-09", nav: 649.8691 },
-//   // ... Paste the entire full dataset here as shown in the previous extraction (keep order oldest to newest)
-//   { date: "2015-05-25", nav: 122.1193 },
-// ];
-
 const Portfolio: React.FC = () => {
+  const [navData, setNavData] = useState<NavData[]>([]);
   const [fromDate, setFromDate] = useState("2019-01-01");
   const [toDate, setToDate] = useState("2024-04-24");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/portfolio_nav.csv")
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch portfolio.csv");
+        return res.text();
+      })
+      .then((csvText) => {
+        console.log("Raw CSV text:", csvText);
+        const lines = csvText.trim().split("\n");
+        const [, ...rows] = lines; // skip header
+        const parsed: NavData[] = rows.map((line) => {
+          const [dateStr, navStr] = line.split(",");
+          // convert from dd-mm-yyyy → yyyy-mm-dd for Date
+          const [dd, mm, yyyy] = dateStr.split("-");
+          const isoDate = `${yyyy}-${mm}-${dd}`;
+          return { date: isoDate, nav: parseFloat(navStr) };
+        });
+        setNavData(parsed);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   const filteredRows = useMemo(
     () =>
@@ -45,7 +55,7 @@ const Portfolio: React.FC = () => {
         const d = new Date(date);
         return d >= new Date(fromDate) && d <= new Date(toDate);
       }),
-    [fromDate, toDate]
+    [fromDate, toDate, navData]
   );
 
   const monthlyReturns: MonthlyReturns = useMemo(() => {
@@ -121,13 +131,17 @@ const Portfolio: React.FC = () => {
       out.push({ date, drawdown: +dd.toFixed(2) });
     }
     return out;
-  }, []);
+  }, [navData]);
+
+  if (loading) return <p>Loading portfolio data...</p>;
+  if (error) return <p style={{ color: "red" }}>Error: {error}</p>;
 
   return (
     <div className="portfolioPage">
       <aside className="sidebar">
         <div className="sidebarHeader">
-          C.<span style={{ color: "green" }}>capitalmind</span> <span style={{ color: "lightgreen" }}>premium</span>
+          C.<span style={{ color: "green" }}>capitalmind</span>{" "}
+          <span style={{ color: "lightgreen" }}>premium</span>
         </div>
         <ul className="sidebarLinks">
           {sidebarLinks.map((l) => (

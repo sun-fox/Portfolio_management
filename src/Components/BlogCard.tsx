@@ -1,7 +1,14 @@
 import React from 'react';
 import '../css/styles.css';
 
-const BlogCard = ({ title, date, summary }) => (
+interface BlogCardProps {
+  title: string;
+  date: string;
+  summary: string;
+}
+
+
+const BlogCard: React.FC<BlogCardProps> = ({ title, date, summary }) => (
   <article className="blogCard">
     <h2 className="blogTitle">{title}</h2>
     <time className="blogDate">{date}</time>
